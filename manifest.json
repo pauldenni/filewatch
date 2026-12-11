@@ -5,6 +5,6 @@
   "minAppVersion": "1.0.0",
   "description": "Tracks recently created and modified files in a sidebar panel — including changes made by external tools like Claude.",
   "author": "Paul Denni",
-  "authorUrl": "https://github.com/pauldenni/",
+  "authorUrl": "https://pauldenni.github.io",
   "isDesktopOnly": false
 }
