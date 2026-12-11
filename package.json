@@ -3,6 +3,7 @@
   "version": "0.5.1",
   "description": "Tracks file changes (including external/Claude) in a sidebar panel",
   "main": "main.js",
+  "license": "MIT",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"

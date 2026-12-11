@@ -104,3 +104,7 @@ filewatch/
 ├── esbuild.config.mjs
 └── tsconfig.json
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
