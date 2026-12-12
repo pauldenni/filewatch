@@ -89,15 +89,19 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-function buildThemeStyle(localColor: string, remoteColor: string, dotSize: number): string {
-  return [
-    `.filewatch-source--local{background:${hexToRgba(localColor, 0.15)};color:${localColor};border-color:${hexToRgba(localColor, 0.3)}}`,
-    `.theme-dark .filewatch-source--local{background:${hexToRgba(localColor, 0.2)};color:${localColor}}`,
-    `.filewatch-source--remote{background:${hexToRgba(remoteColor, 0.15)};color:${remoteColor};border-color:${hexToRgba(remoteColor, 0.3)}}`,
-    `.theme-dark .filewatch-source--remote{background:${hexToRgba(remoteColor, 0.2)};color:${remoteColor}}`,
-    `[data-filewatch-dot="local"]::after{background:${localColor};width:${dotSize}px;height:${dotSize}px}`,
-    `[data-filewatch-dot="remote"]::after{background:${remoteColor};width:${dotSize}px;height:${dotSize}px}`,
-  ].join("\n");
+/** The CSS variables styles.css reads for the badge and dot colours and the dot size. */
+function themeVars(localColor: string, remoteColor: string, dotSize: number): Record<string, string> {
+  return {
+    "--filewatch-local": localColor,
+    "--filewatch-local-bg": hexToRgba(localColor, 0.15),
+    "--filewatch-local-bg-dark": hexToRgba(localColor, 0.2),
+    "--filewatch-local-border": hexToRgba(localColor, 0.3),
+    "--filewatch-remote": remoteColor,
+    "--filewatch-remote-bg": hexToRgba(remoteColor, 0.15),
+    "--filewatch-remote-bg-dark": hexToRgba(remoteColor, 0.2),
+    "--filewatch-remote-border": hexToRgba(remoteColor, 0.3),
+    "--filewatch-dot-size": `${dotSize}px`,
+  };
 }
 
 // ─── Sidebar View ─────────────────────────────────────────────────────────────
@@ -382,24 +386,15 @@ export default class FileWatchPlugin extends Plugin {
   private linkWindowUntil = 0;
   private pendingMoves: { from: string; to: string }[] = [];
   private activeGroup: LinkGroup | null = null;
-  private styleEl: HTMLStyleElement | null = null;
-
-  injectThemeStyle() {
-    if (!this.styleEl) {
-      this.styleEl = document.createElement("style");
-      this.styleEl.id = "filewatch-theme";
-      document.head.appendChild(this.styleEl);
-    }
-    this.styleEl.textContent = buildThemeStyle(
-      this.settings.localColor,
-      this.settings.remoteColor,
-      this.settings.dotSize
-    );
+  /** Sets the colour and size variables styles.css uses, from the settings. */
+  applyThemeVars() {
+    const vars = themeVars(this.settings.localColor, this.settings.remoteColor, this.settings.dotSize);
+    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value);
   }
 
   async onload() {
     await this.loadSettings();
-    this.injectThemeStyle();
+    this.applyThemeVars();
 
     if (!this.settings.persistHistory) {
       this.settings.events = [];
@@ -559,8 +554,7 @@ export default class FileWatchPlugin extends Plugin {
   }
 
   onunload() {
-    this.styleEl?.remove();
-    this.styleEl = null;
+    for (const name of Object.keys(themeVars("#000000", "#000000", 0))) document.body.style.removeProperty(name);
   }
 
   // ── Event handling ──────────────────────────────────────────────────────────
@@ -798,8 +792,6 @@ class FileWatchSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", { text: "File Watch Settings" });
-
     // ── Track source ────────────────────────────────────────────────────────
     new Setting(containerEl)
       .setName("Track changes from")
@@ -947,7 +939,7 @@ class FileWatchSettingTab extends PluginSettingTab {
       });
 
     // ── Appearance ──────────────────────────────────────────────────────────
-    containerEl.createEl("h3", { text: "Appearance", cls: "filewatch-settings-h3" });
+    new Setting(containerEl).setName("Appearance").setHeading();
 
     new Setting(containerEl)
       .setName("Show NEW / MOD badges")
@@ -997,7 +989,7 @@ class FileWatchSettingTab extends PluginSettingTab {
       async (val) => {
         this.plugin.settings.localColor = val;
         await this.plugin.saveSettings();
-        this.plugin.injectThemeStyle();
+        this.plugin.applyThemeVars();
         this.plugin.getView()?.render();
       }
     );
@@ -1024,7 +1016,7 @@ class FileWatchSettingTab extends PluginSettingTab {
       async (val) => {
         this.plugin.settings.remoteColor = val;
         await this.plugin.saveSettings();
-        this.plugin.injectThemeStyle();
+        this.plugin.applyThemeVars();
         this.plugin.getView()?.render();
       }
     );
@@ -1040,7 +1032,7 @@ class FileWatchSettingTab extends PluginSettingTab {
           .onChange(async (val) => {
             this.plugin.settings.dotSize = val;
             await this.plugin.saveSettings();
-            this.plugin.injectThemeStyle();
+            this.plugin.applyThemeVars();
           });
       });
 
@@ -1055,7 +1047,7 @@ class FileWatchSettingTab extends PluginSettingTab {
           this.plugin.settings.localLabel = DEFAULT_SETTINGS.localLabel;
           this.plugin.settings.remoteLabel = DEFAULT_SETTINGS.remoteLabel;
           await this.plugin.saveSettings();
-          this.plugin.injectThemeStyle();
+          this.plugin.applyThemeVars();
           this.plugin.getView()?.render();
           this.display();
         });

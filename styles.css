@@ -131,25 +131,25 @@
 }
 
 .filewatch-source--local {
-  background: rgba(100, 148, 237, 0.15);
-  color: #6494ed;
-  border: 1px solid rgba(100, 148, 237, 0.3);
+  background: var(--filewatch-local-bg, rgba(100, 148, 237, 0.15));
+  color: var(--filewatch-local, #6494ed);
+  border: 1px solid var(--filewatch-local-border, rgba(100, 148, 237, 0.3));
 }
 
 .filewatch-source--remote {
-  background: rgba(195, 95, 220, 0.15);
-  color: #c35fdc;
-  border: 1px solid rgba(195, 95, 220, 0.3);
+  background: var(--filewatch-remote-bg, rgba(195, 95, 220, 0.15));
+  color: var(--filewatch-remote, #c35fdc);
+  border: 1px solid var(--filewatch-remote-border, rgba(195, 95, 220, 0.3));
 }
 
 .theme-dark .filewatch-source--local {
-  background: rgba(100, 148, 237, 0.2);
-  color: #8db0f5;
+  background: var(--filewatch-local-bg-dark, rgba(100, 148, 237, 0.2));
+  color: var(--filewatch-local, #8db0f5);
 }
 
 .theme-dark .filewatch-source--remote {
-  background: rgba(195, 95, 220, 0.2);
-  color: #d98cee;
+  background: var(--filewatch-remote-bg-dark, rgba(195, 95, 220, 0.2));
+  color: var(--filewatch-remote, #d98cee);
 }
 
 /* ── File name ───────────────────────────────────────────────────────────── */
@@ -211,8 +211,8 @@
 [data-filewatch-dot]::after {
   content: "";
   display: inline-block;
-  width: 6px;
-  height: 6px;
+  width: var(--filewatch-dot-size, 6px);
+  height: var(--filewatch-dot-size, 6px);
   border-radius: 50%;
   margin-left: 5px;
   flex-shrink: 0;
@@ -220,21 +220,11 @@
 }
 
 [data-filewatch-dot="local"]::after {
-  background: #6494ed;
+  background: var(--filewatch-local, #6494ed);
 }
 
 [data-filewatch-dot="remote"]::after {
-  background: #c35fdc;
-}
-
-/* ── Settings appearance section ─────────────────────────────────────────── */
-.filewatch-settings-h3 {
-  margin-top: 1.5em;
-  margin-bottom: 0.25em;
-  font-size: var(--font-ui-medium);
-  font-weight: 600;
-  border-bottom: 1px solid var(--background-modifier-border);
-  padding-bottom: 4px;
+  background: var(--filewatch-remote, #c35fdc);
 }
 
 .filewatch-color-control {
