@@ -24,7 +24,7 @@ Click the FileWatch icon (a file with a clock) in the ribbon to open the panel. 
 
 Obsidian reports every change the same way, wherever it came from, so FileWatch goes by whether Obsidian has focus. A change made while Obsidian is the active window, or within a couple of seconds of switching away, counts as yours. One made while Obsidian has been in the background longer counts as external. So when Claude edits files while you're in your terminal, they show as **EXT**, and a note you save yourself shows as **YOU**.
 
-It's a good guess, not a certainty: a tool that writes a file just after you switch away from Obsidian may be counted as you. You can change that grace period in settings.
+It's a good guess, not a certainty: a tool that writes a file just after you switch away from Obsidian may be counted as you. You can change that grace period in settings. Any file you've opened since Obsidian started also counts as yours, so another tool's edits to a note you've had open show as **YOU**.
 
 ![Files changed by another tool appear in the FileWatch panel as EXT rows, with dots in the Files panel](assets/filewatch-demo.gif)
 
