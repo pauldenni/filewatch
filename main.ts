@@ -103,6 +103,12 @@ interface ExplorerViewInternals {
   fileItems?: Record<string, ExplorerItem | undefined>;
 }
 
+/**
+ * Obsidian's moment, typed here because its types come from the separate
+ * moment package, which not every type-check can see.
+ */
+const formatDate = moment as unknown as (ts: number) => { format(pattern: string): string };
+
 // ─── Theme helpers ────────────────────────────────────────────────────────────
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -392,7 +398,7 @@ export class FileWatchView extends ItemView {
     if (diff < 60_000) return "just now";
     if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
     if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
-    return moment(ts).format("MMM D");
+    return formatDate(ts).format("MMM D");
   }
 }
 
@@ -1161,11 +1167,15 @@ class FileWatchSettingTab extends PluginSettingTab {
   /** Shows new values after the reset button, on any version. */
   redraw() {
     if (requireApiVersion("1.13.0")) this.update();
-    else this.display();
+    else this.renderForOlderVersions();
   }
 
   /** For Obsidian before 1.13. */
   display(): void {
+    this.renderForOlderVersions();
+  }
+
+  private renderForOlderVersions() {
     const { containerEl } = this;
     containerEl.empty();
 

@@ -104,7 +104,6 @@
 }
 
 .filewatch-kind--created {
-  background: var(--color-green-rgb, 74, 158, 93);
   background: rgba(74, 158, 93, 0.18);
   color: var(--color-green, #4a9e5d);
   border: 1px solid rgba(74, 158, 93, 0.35);

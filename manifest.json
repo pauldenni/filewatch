@@ -1,8 +1,8 @@
 {
   "id": "filewatch",
   "name": "FileWatch",
-  "version": "0.6.0",
-  "minAppVersion": "1.0.0",
+  "version": "0.6.1",
+  "minAppVersion": "1.7.2",
   "description": "Show recently created and modified files in a sidebar panel, including changes made by external tools like Claude.",
   "author": "Paul Denni",
   "authorUrl": "https://pauldenni.github.io",
