@@ -1,0 +1,63 @@
+# Builds a release when you push a tag that matches the version in manifest.json
+# (for example `git tag 0.6.0 && git push origin 0.6.0`).
+#
+# Makes a draft GitHub release with the plugin files Obsidian installs
+# (main.js, manifest.json, styles.css). Write the release notes on GitHub,
+# then publish the draft. The plugin files get build provenance attestations,
+# so anyone can check they were built from this repo
+# (`gh attestation verify main.js --repo pauldenni/filewatch`).
+name: Release
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Check the tag matches manifest.json and versions.json
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="$(node -p "require('./manifest.json').version")"
+          if [ "$tag" != "$version" ]; then
+            echo "Tag $tag doesn't match manifest.json version $version" >&2
+            exit 1
+          fi
+          node -e "const v=require('./versions.json'); if (!v['$version']) { console.error('versions.json has no entry for $version'); process.exit(1); }"
+
+      - name: Build
+        run: |
+          npm ci
+          npm run build
+
+      - name: Attest the plugin files' provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+
+      - name: Make a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --draft \
+            --title "FileWatch $GITHUB_REF_NAME" \
+            --notes "Install the plugin from Obsidian's community plugins, or download main.js, manifest.json and styles.css into your vault's .obsidian/plugins/filewatch/ folder." \
+            main.js manifest.json styles.css

@@ -1,4 +1,4 @@
-/* ─── File Watch Plugin Styles ────────────────────────────────────────────── */
+/* ─── FileWatch Plugin Styles ──────────────────────────────────────────────── */
 
 /* Container */
 .filewatch-container {
@@ -76,6 +76,16 @@
   padding: 5px 10px;
   border-bottom: 1px solid var(--background-modifier-border-hover);
   transition: background 0.1s;
+}
+
+/* Rows drop a column for each badge that's turned off in settings */
+.filewatch-row.filewatch-row--no-kind,
+.filewatch-row.filewatch-row--no-source {
+  grid-template-columns: 36px 1fr auto;
+}
+
+.filewatch-row.filewatch-row--no-kind.filewatch-row--no-source {
+  grid-template-columns: 1fr auto;
 }
 
 .filewatch-row:hover {
@@ -241,6 +251,22 @@
   flex-shrink: 0;
 }
 
+.filewatch-color-swatch--local {
+  background: var(--filewatch-local);
+}
+
+.filewatch-color-swatch--remote {
+  background: var(--filewatch-remote);
+}
+
+/* Slider values in the settings tab on Obsidian before 1.13 */
+.filewatch-slider-value {
+  min-width: 3em;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 input.filewatch-color-input {
   width: 44px;
   height: 28px;
@@ -279,6 +305,10 @@ input.filewatch-color-input {
 .filewatch-group-row {
   cursor: pointer;
   grid-template-columns: 36px 14px 1fr auto;
+}
+
+.filewatch-group-row.filewatch-row--no-kind {
+  grid-template-columns: 14px 1fr auto;
 }
 
 .filewatch-group-label {

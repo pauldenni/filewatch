@@ -4,5 +4,11 @@ data.json
 # Dependencies
 node_modules/
 
+# Build output (built and attached to releases by .github/workflows/release.yml)
+main.js
+
+# Local dev setting: where `npm run dev` copies the plugin
+.vault-plugin-dir
+
 # macOS
 .DS_Store

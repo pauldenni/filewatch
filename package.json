@@ -1,19 +1,23 @@
 {
-  "name": "obsidian-filewatch",
+  "name": "filewatch",
   "version": "0.5.2",
-  "description": "Tracks file changes (including external/Claude) in a sidebar panel",
+  "private": true,
+  "description": "Show recently created and modified files in an Obsidian sidebar panel, including changes made by external tools",
   "main": "main.js",
+  "author": "Paul Denni",
   "license": "MIT",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "lint": "eslint ."
   },
   "devDependencies": {
-    "@types/node": "^16.11.6",
-    "builtin-modules": "^3.3.0",
-    "esbuild": "0.17.3",
+    "@types/node": "^20.11.30",
+    "esbuild": "^0.20.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "latest",
-    "tslib": "2.4.0",
-    "typescript": "4.7.4"
+    "typescript": "^5.4.5",
+    "typescript-eslint": "^8.75.0"
   }
 }

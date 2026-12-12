@@ -1,15 +1,26 @@
 {
   "compilerOptions": {
+    "baseUrl": ".",
     "inlineSourceMap": true,
     "inlineSources": true,
-    "module": "Node16",
+    "module": "ESNext",
     "target": "ES6",
-    "allowSyntheticDefaultImports": true,
-    "importHelpers": true,
-    "lib": ["ES6", "DOM"],
-    "moduleResolution": "node16",
-    "strict": true,
-    "typeRoots": ["./node_modules/@types"]
+    "allowJs": true,
+    "noImplicitAny": true,
+    "moduleResolution": "node",
+    "isolatedModules": true,
+    "strictNullChecks": true,
+    "lib": [
+      "DOM",
+      "ES5",
+      "ES6",
+      "ES7",
+      "ES2017"
+    ],
+    "importHelpers": false,
+    "strict": true
   },
-  "include": ["**/*.ts"]
+  "include": [
+    "**/*.ts"
+  ]
 }
