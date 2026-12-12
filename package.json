@@ -1,6 +1,6 @@
 {
   "name": "filewatch",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "description": "Show recently created and modified files in an Obsidian sidebar panel, including changes made by external tools",
   "main": "main.js",
