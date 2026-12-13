@@ -1,10 +1,11 @@
 # Builds a release when you push a tag that matches the version in manifest.json
 # (for example `git tag 0.6.0 && git push origin 0.6.0`).
 #
-# Makes a draft GitHub release with the plugin files Obsidian installs
-# (main.js, manifest.json, styles.css). Write the release notes on GitHub,
-# then publish the draft. The plugin files get build provenance attestations,
-# so anyone can check they were built from this repo
+# Makes a draft GitHub release with the plugin files Obsidian installs (main.js,
+# manifest.json, styles.css). The release notes are that version's section of
+# CHANGELOG.md, followed by how to install; the release stops if the section is
+# missing. Check the draft, then publish it. The plugin files get build
+# provenance attestations, so anyone can check they were built from this repo
 # (`gh attestation verify main.js --repo pauldenni/filewatch`).
 name: Release
 
@@ -39,6 +40,20 @@ jobs:
           fi
           node -e "const v=require('./versions.json'); if (!v['$version']) { console.error('versions.json has no entry for $version'); process.exit(1); }"
 
+      - name: Take the release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME}"
+          # The lines under "## [version]", up to the next section or "---" line.
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && (/^## \[/ || /^---[[:space:]]*$/) { exit }
+            found { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "CHANGELOG.md has no notes for $version: add a '## [$version] - date' section before tagging" >&2
+            exit 1
+          fi
+
       - name: Build
         run: |
           npm ci
@@ -56,8 +71,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          printf '\n%s\n' "Install the plugin from Obsidian's community plugins, or download main.js, manifest.json and styles.css into your vault's .obsidian/plugins/filewatch/ folder." >> release-notes.md
           gh release create "$GITHUB_REF_NAME" \
             --draft \
             --title "FileWatch $GITHUB_REF_NAME" \
-            --notes "Install the plugin from Obsidian's community plugins, or download main.js, manifest.json and styles.css into your vault's .obsidian/plugins/filewatch/ folder." \
+            --notes-file release-notes.md \
             main.js manifest.json styles.css
