@@ -7,7 +7,7 @@ taken from its section here, so add one before tagging a release.
 
 ---
 
-## [Unreleased]
+## [0.7.0] - 2026-12-14
 
 ### Added
 - Excluded folders: choose folders in the settings tab that FileWatch should ignore, along with their subfolders
