@@ -1,5 +1,6 @@
 import {
   App,
+  FuzzySuggestModal,
   ItemView,
   Keymap,
   PaneType,
@@ -8,6 +9,7 @@ import {
   Setting,
   TAbstractFile,
   TFile,
+  TFolder,
   WorkspaceLeaf,
   moment,
   requireApiVersion,
@@ -52,6 +54,7 @@ interface FileWatchSettings {
   showSourceBadge: boolean;
   hideLinkUpdates: boolean;
   linkWindowMs: number; // ms after a rename in which modifies elsewhere count as link updates
+  excludedFolders: string[]; // vault paths; each covers its subfolders too
   events: FileEvent[];
   linkGroups: LinkGroup[];
 }
@@ -73,6 +76,7 @@ const DEFAULT_SETTINGS: FileWatchSettings = {
   showSourceBadge: true,
   hideLinkUpdates: false,
   linkWindowMs: 2000,
+  excludedFolders: [],
   events: [],
   linkGroups: [],
 };
@@ -381,6 +385,14 @@ export class FileWatchView extends ItemView {
     this.updateBadge();
   }
 
+  /** Drop changes from the unseen count, e.g. when their folder is excluded */
+  forgetUnseen(matches: (path: string) => boolean) {
+    for (const p of [...this.unseenPaths]) {
+      if (matches(p)) this.unseenPaths.delete(p);
+    }
+    this.updateBadge();
+  }
+
   // ── Tab pulse animation ───────────────────────────────────────────────────
 
   private pulseTab() {
@@ -552,6 +564,14 @@ export default class FileWatchPlugin extends Plugin {
             changed = true;
           }
         }
+        // Excluded folders stay excluded when they or a parent folder move
+        const excluded = this.settings.excludedFolders;
+        if (excluded.some((p) => remap(p) !== null)) {
+          this.settings.excludedFolders = [...new Set(excluded.map((p) => remap(p) ?? p))];
+          changed = true;
+        }
+        // A file moved into an excluded folder leaves the list
+        if (this.dropExcluded()) changed = true;
         if (this.seenPaths.delete(oldPath)) this.seenPaths.add(file.path);
         for (const p of [...this.seenPaths]) {
           if (p.startsWith(oldPrefix)) {
@@ -639,6 +659,47 @@ export default class FileWatchPlugin extends Plugin {
     this.windowDocs.clear();
   }
 
+  // ── Excluded folders ────────────────────────────────────────────────────────
+
+  isExcluded(path: string): boolean {
+    return this.settings.excludedFolders.some((folder) => path === folder || path.startsWith(folder + "/"));
+  }
+
+  /** Stops watching a folder and its subfolders. The vault's own folder can't be excluded. */
+  async excludeFolder(folder: TFolder) {
+    if (folder.isRoot() || this.isExcluded(folder.path)) return;
+    this.settings.excludedFolders = [...this.settings.excludedFolders, folder.path]
+      .sort((a, b) => a.localeCompare(b));
+    this.dropExcluded();
+    await this.saveSettings();
+    this.getView()?.render();
+    this.decorateFileExplorer();
+  }
+
+  /** Watches a folder again, from the next change on. */
+  async includeFolder(path: string) {
+    this.settings.excludedFolders = this.settings.excludedFolders.filter((p) => p !== path);
+    await this.saveSettings();
+  }
+
+  /** Removes recorded changes that are in excluded folders. True if there were any. */
+  private dropExcluded(): boolean {
+    const { events, linkGroups } = this.settings;
+    const excluded = (path: string) => this.isExcluded(path);
+    if (!events.some((e) => excluded(e.path)) && !linkGroups.some((g) => g.paths.some(excluded))) return false;
+
+    this.settings.events = events.filter((e) => !excluded(e.path));
+    for (const g of linkGroups) g.paths = g.paths.filter((p) => !excluded(p));
+    this.settings.linkGroups = linkGroups.filter((g) => g.paths.length > 0);
+    // If the group still being filled was emptied, later link updates start a new one
+    if (this.activeGroup && this.activeGroup.paths.length === 0) {
+      this.pendingMoves = this.activeGroup.moves;
+      this.activeGroup = null;
+    }
+    this.getView()?.forgetUnseen(excluded);
+    return true;
+  }
+
   // ── Event handling ──────────────────────────────────────────────────────────
 
   /** Record a move and (re)open the window in which link rewrites are expected */
@@ -715,6 +776,7 @@ export default class FileWatchPlugin extends Plugin {
   }
 
   private handleEvent(file: TFile, kind: ChangeKind) {
+    if (this.isExcluded(file.path)) return;
     if (kind === "modified" && this.absorbLinkUpdate(file)) return;
 
     const source = this.detectSource(file);
@@ -900,8 +962,8 @@ export default class FileWatchPlugin extends Plugin {
 
 // ─── Settings Tab ─────────────────────────────────────────────────────────────
 
-/** The settings shown in the settings tab (the event history isn't one). */
-type SettingKey = Exclude<keyof FileWatchSettings, "events" | "linkGroups">;
+/** The settings with a single control (excluded folders are a list, and the event history isn't a setting). */
+type SettingKey = Exclude<keyof FileWatchSettings, "excludedFolders" | "events" | "linkGroups">;
 
 type ControlSpec =
   | { type: "toggle" }
@@ -999,6 +1061,18 @@ const CLEAR_ACTION: ActionSpec = {
   run: (tab) => tab.plugin.clearHistory(),
 };
 
+const EXCLUDE_ACTION: ActionSpec = {
+  name: "Exclude a folder",
+  desc: "Choose a folder to stop watching, along with its subfolders. Its changes are also removed from the current list. You can exclude as many folders as you like, but not the whole vault.",
+  buttonText: "Choose folder",
+  run: async (tab) => {
+    new ExcludeFolderModal(tab.plugin, () => tab.redraw()).open();
+  },
+};
+
+const EXCLUDED_HEADING = "Excluded folders";
+const NO_EXCLUDED_FOLDERS = "No folders are excluded.";
+
 const APPEARANCE_SETTINGS: SettingSpec[] = [
   {
     key: "showKindBadge",
@@ -1075,6 +1149,35 @@ function specFor(key: string): SettingSpec | undefined {
   return ALL_SETTINGS.find((spec) => spec.key === key);
 }
 
+/** Picks a folder to exclude. Leaves out the vault's own folder and folders already excluded. */
+class ExcludeFolderModal extends FuzzySuggestModal<TFolder> {
+  private plugin: FileWatchPlugin;
+  private onExcluded: () => void;
+
+  constructor(plugin: FileWatchPlugin, onExcluded: () => void) {
+    super(plugin.app);
+    this.plugin = plugin;
+    this.onExcluded = onExcluded;
+    this.setPlaceholder("Choose a folder to exclude");
+    this.emptyStateText = "No matching folders.";
+  }
+
+  getItems(): TFolder[] {
+    return this.app.vault
+      .getAllFolders(false)
+      .filter((folder) => !folder.isRoot() && !this.plugin.isExcluded(folder.path))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  getItemText(folder: TFolder): string {
+    return folder.path;
+  }
+
+  onChooseItem(folder: TFolder): void {
+    void this.plugin.excludeFolder(folder).then(this.onExcluded);
+  }
+}
+
 /**
  * Obsidian 1.13 and later build the tab from getSettingDefinitions(), which
  * also puts these settings in the settings search. Older versions call
@@ -1092,6 +1195,8 @@ class FileWatchSettingTab extends PluginSettingTab {
     return [
       ...GENERAL_SETTINGS.map((spec) => this.definitionFor(spec)),
       this.actionDefinitionFor(CLEAR_ACTION),
+      this.actionDefinitionFor(EXCLUDE_ACTION),
+      this.excludedFoldersDefinition(),
       {
         type: "group",
         heading: "Appearance",
@@ -1101,6 +1206,25 @@ class FileWatchSettingTab extends PluginSettingTab {
         ],
       },
     ];
+  }
+
+  private excludedFoldersDefinition(): SettingDefinitionItem {
+    const folders = this.plugin.settings.excludedFolders;
+    return {
+      type: "list",
+      heading: EXCLUDED_HEADING,
+      emptyState: NO_EXCLUDED_FOLDERS,
+      items: folders.map((path) => ({ name: path })),
+      onDelete: (index) => {
+        const path = folders[index];
+        if (path !== undefined) void this.includeFolder(path);
+      },
+    };
+  }
+
+  private async includeFolder(path: string) {
+    await this.plugin.includeFolder(path);
+    this.redraw();
   }
 
   private definitionFor(spec: SettingSpec): SettingDefinition {
@@ -1164,7 +1288,7 @@ class FileWatchSettingTab extends PluginSettingTab {
     if (spec.refresh === "dots") this.plugin.decorateFileExplorer();
   }
 
-  /** Shows new values after the reset button, on any version. */
+  /** Shows new values after a button changes them, on any version. */
   redraw() {
     if (requireApiVersion("1.13.0")) this.update();
     else this.renderForOlderVersions();
@@ -1181,6 +1305,8 @@ class FileWatchSettingTab extends PluginSettingTab {
 
     for (const spec of GENERAL_SETTINGS) this.addSetting(containerEl, spec);
     this.addAction(containerEl, CLEAR_ACTION);
+    this.addAction(containerEl, EXCLUDE_ACTION);
+    this.addExcludedFolders(containerEl);
 
     new Setting(containerEl).setName("Appearance").setHeading();
     for (const spec of APPEARANCE_SETTINGS) this.addSetting(containerEl, spec);
@@ -1240,6 +1366,18 @@ class FileWatchSettingTab extends PluginSettingTab {
         });
         break;
       }
+    }
+  }
+
+  private addExcludedFolders(containerEl: HTMLElement) {
+    const folders = this.plugin.settings.excludedFolders;
+    const heading = new Setting(containerEl).setName(EXCLUDED_HEADING).setHeading();
+    if (folders.length === 0) heading.setDesc(NO_EXCLUDED_FOLDERS);
+    for (const path of folders) {
+      new Setting(containerEl).setName(path).addExtraButton((btn) => btn
+        .setIcon("trash-2")
+        .setTooltip("Stop excluding this folder")
+        .onClick(() => void this.includeFolder(path)));
     }
   }
 

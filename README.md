@@ -36,6 +36,7 @@ It's a good guess, not a certainty: a tool that writes a file just after you swi
 - **Remote detection window:** how long after Obsidian loses focus changes still count as yours.
 - **Hide link-update groups** and **link-update window:** whether link updates after a move show at all, and how long after a move they're grouped.
 - **Show dots in Files panel** (off by default).
+- **Excluded folders:** choose any number of folders FileWatch should ignore, along with their subfolders. Excluding a folder also removes its changes from the list. A folder stays excluded if you rename or move it.
 - **Appearance:** show or hide the NEW/MOD and YOU/EXT badges, rename the YOU and EXT labels, pick their colors and set the dot size.
 
 ## License
